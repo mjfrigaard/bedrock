@@ -24,6 +24,8 @@ bedrock::launch_app()
 
 See `vignette("bedrock")` for a walkthrough of the app and
 `vignette("how-it-works")` for the functions behind it.
+`vignette("detecting-the-os")` explains how the app picks a distribution
+from your browser.
 
 ## Acknowledgments
 

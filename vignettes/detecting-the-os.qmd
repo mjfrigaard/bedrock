@@ -1,0 +1,92 @@
+---
+title: "Detecting the visitor's operating system"
+vignette: >
+  %\VignetteIndexEntry{Detecting the visitor's operating system}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: '#>'
+---
+
+```{r}
+#| label: setup
+#| include: false
+library(bedrock)
+detect_os <- bedrock:::detect_os
+os_distribution <- bedrock:::os_distribution
+```
+
+Download pages for RStudio and Positron seem to know which computer you are using: Windows visitors see the `.exe`, Mac visitors see the `.dmg`. `bedrock` does the same thing with its **Linux distribution** input. This vignette covers how the app makes that guess and where the guess runs out.
+
+## Where the information comes from
+
+Every browser sends a *user agent* string that describes itself and the system it runs on. JavaScript can read it from `navigator.userAgent`. A few examples:
+
+```{r}
+#| label: user-agents
+#| eval: false
+"Mozilla/5.0 (Windows NT 10.0; Win64; x64) ..."         # Chrome on Windows
+"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ..."   # Safari on macOS
+"Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:120.0) ..." # Firefox on Ubuntu
+"Mozilla/5.0 (X11; Linux x86_64) ..."                   # Chrome on Linux
+```
+
+The text in parentheses is the part we care about. Download pages read this same string.
+
+## Getting the user agent into Shiny
+
+The user agent lives in the browser, and the server code runs in R. `mod_inputs_ui()` includes a short script that waits for the Shiny connection, then sends the string to the server as an ordinary input:
+
+```js
+$(document).on('shiny:connected', function() {
+  Shiny.setInputValue('inputs-user_agent', navigator.userAgent);
+});
+```
+
+After that, `input$user_agent` is available in `mod_inputs_server()` like any other input. The script runs once per session, when the page loads.
+
+## From user agent to distribution
+
+Two small functions do the work, and neither depends on Shiny, so both are easy to test.
+
+`detect_os()` matches the string against a few patterns, in order:
+
+```{r}
+#| label: detect-os
+detect_os("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+detect_os("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")
+detect_os("Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:120.0)")
+detect_os("Mozilla/5.0 (X11; Fedora; Linux x86_64; rv:120.0)")
+detect_os("Mozilla/5.0 (X11; Linux x86_64)")
+detect_os("Mozilla/5.0 (Linux; Android 14)")
+```
+
+Phones and tablets are checked first. Android user agents contain `Linux`, and iPhone user agents contain `Mac OS X`, but neither is a machine that needs these install commands.
+
+`os_distribution()` turns the result into a value for the select input, or `NULL` when there is nothing to change:
+
+```{r}
+#| label: os-distribution
+os_distribution("Ubuntu")
+os_distribution("Red Hat family")
+os_distribution("Linux")
+```
+
+The server uses `shiny::observeEvent(..., once = TRUE)`, so the app makes its guess one time. If the visitor changes the distribution afterward, the app leaves their choice alone. A line under the input (for example, *Detected: Ubuntu*) tells the visitor what the app found.
+
+## Limitations
+
+A download page only has to tell Windows from macOS from Linux. `bedrock` has a harder job, because every choice in its list is a Linux distribution, and browsers say very little about Linux.
+
+* **No versions.** No browser reports whether it runs on Ubuntu 22.04 or 24.04, or RHEL 8 or 9. When the app finds Ubuntu it picks the newest Ubuntu in the list (24.04), and when it finds the Red Hat family it picks RHEL 9.
+* **Most browsers do not name the distribution.** Chrome, Brave, and Edge on Linux report only `Linux`. Firefox builds packaged by Ubuntu or Fedora usually add the distribution name. When the app sees only `Linux`, the default stays in place.
+* **Windows and macOS visitors are often not the target.** Many people run `bedrock` from a laptop to plan an install on a Linux server. The browser describes the laptop, not the server, so for them the app keeps the default and shows only the detected OS.
+* **User agents can lie.** Browser extensions, privacy settings, and some corporate proxies change or trim the user agent. Newer browsers also *freeze* parts of it, and the more detailed replacement (User-Agent Client Hints) reports the platform as `Linux` without a distribution.
+
+The guess is a convenience, and it is safe to be wrong: the visitor can always change the input before generating commands.
+
+## Testing
+
+Because `detect_os()` and `os_distribution()` are plain R functions, `tests/testthat/test-mod_inputs.R` checks them with sample user agent strings. A `shiny::testServer()` test sets `user_agent` by hand, standing in for the browser script, and checks the *Detected* text.

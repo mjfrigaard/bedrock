@@ -28,6 +28,13 @@ mod_inputs_ui <- function(id) {
       ),
       selected = "redhat-9"
     ),
+    shiny::div(class = "form-text mb-3", shiny::textOutput(ns("detected"))),
+    shiny::tags$script(shiny::HTML(sprintf(
+      "$(document).on('shiny:connected', function() {
+        Shiny.setInputValue('%s', navigator.userAgent);
+      });",
+      ns("user_agent")
+    ))),
 
     shiny::radioButtons(
       ns("input_type"),
@@ -80,6 +87,17 @@ mod_inputs_ui <- function(id) {
 #' @noRd
 mod_inputs_server <- function(id) {
   shiny::moduleServer(id, function(input, output, session) {
+    shiny::observeEvent(input$user_agent, once = TRUE, {
+      os <- detect_os(input$user_agent)
+      distribution <- os_distribution(os)
+      if (!is.null(distribution)) {
+        shiny::updateSelectInput(session, "distribution", selected = distribution)
+      }
+      output$detected <- shiny::renderText(
+        if (os == "unknown") "" else paste0("Detected: ", os)
+      )
+    })
+
     list(
       distribution = shiny::reactive(input$distribution),
       input_type = shiny::reactive(input$input_type),
@@ -88,4 +106,39 @@ mod_inputs_server <- function(id) {
       generate = shiny::reactive(input$generateBtn)
     )
   })
+}
+
+#' Detect the visitor's operating system from a browser user agent
+#'
+#' Browsers report the OS family. Some Linux browsers (e.g., Firefox on
+#' Ubuntu or Fedora) also name the distribution, but never its version.
+#'
+#' @param user_agent A user agent string (`navigator.userAgent`).
+#'
+#' @return One of `"Windows"`, `"macOS"`, `"Ubuntu"`, `"Red Hat family"`,
+#'   `"Linux"`, or `"unknown"`.
+#'
+#' @keywords internal
+#' @noRd
+detect_os <- function(user_agent) {
+  ua <- if (is.null(user_agent)) "" else user_agent
+  if (grepl("Android|iPhone|iPad", ua)) return("unknown")
+  if (grepl("Windows", ua)) return("Windows")
+  if (grepl("Macintosh|Mac OS X", ua)) return("macOS")
+  if (grepl("Ubuntu", ua)) return("Ubuntu")
+  if (grepl("Red Hat|Rocky|CentOS|Fedora", ua)) return("Red Hat family")
+  if (grepl("Linux|X11", ua)) return("Linux")
+  "unknown"
+}
+
+#' Default distribution for a detected OS
+#'
+#' @param os A value from `detect_os()`.
+#'
+#' @return A `sysreqs_platform` value, or `NULL` to keep the current choice.
+#'
+#' @keywords internal
+#' @noRd
+os_distribution <- function(os) {
+  switch(os, "Ubuntu" = "ubuntu-2404", "Red Hat family" = "redhat-9", NULL)
 }

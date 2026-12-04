@@ -43,6 +43,7 @@ articles:
   contents:
   - bedrock
   - how-it-works
+  - detecting-the-os
 
 reference:
 - title: Shiny app

@@ -1,6 +1,6 @@
 Package: bedrock
 Title: Generate System Requirements for R Packages
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: 
     person("Martin", "Frigaard", email = "mjfrigaard@pm.me", role = c("aut", "cre"))
 Description: A Shiny app that reports the system requirements (pre-install
