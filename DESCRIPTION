@@ -1,0 +1,22 @@
+Package: bedrock
+Title: Generate System Requirements for R Packages
+Version: 0.0.0.9000
+Authors@R: 
+    person("Martin", "Frigaard", email = "mjfrigaard@pm.me", role = c("aut", "cre"))
+Description: A Shiny app that reports the system requirements (pre-install
+    commands, install scripts, and post-install commands) for the packages
+    in a repository or a list of packages, for a chosen Linux
+    distribution.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.1
+Imports: 
+    BiocManager,
+    logger,
+    pak,
+    shiny,
+    utils
+Suggests: 
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3

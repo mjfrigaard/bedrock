@@ -1,0 +1,8 @@
+^renv$
+^renv\.lock$
+^LICENSE\.md$
+^app\.R$
+^manifest\.json$
+^README\.md$
+^.*\.Rproj$
+^\.Rproj\.user$
