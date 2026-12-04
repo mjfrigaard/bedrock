@@ -12,7 +12,7 @@ URL: https://mjfrigaard.github.io/bedrock/, https://github.com/mjfrigaard/bedroc
 BugReports: https://github.com/mjfrigaard/bedrock/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2
 Imports: 
     BiocManager,
     bslib,

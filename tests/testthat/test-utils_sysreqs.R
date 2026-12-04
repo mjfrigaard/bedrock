@@ -82,3 +82,44 @@ test_that("default_repo() picks the repository for the OS", {
   writeLines(c("ID=\"rhel\"", "VERSION_ID=\"9.4\""), rhel)
   expect_equal(default_repo("Linux", rhel), paste0(base, "/latest"))
 })
+
+test_that("os_commands() picks the package manager", {
+  expect_equal(os_commands("ubuntu-2404")$install, "apt-get -y install")
+  expect_equal(os_commands("redhat-7")$install, "yum install -y")
+  expect_equal(os_commands("redhat-9")$install, "dnf install -y")
+  expect_null(os_commands("rockylinux-9")$update)
+})
+
+test_that("repo_sysreqs() builds one install command from matched specs", {
+  local_mocked_bindings(
+    available.packages = function(...) {
+      cbind(SystemRequirements = c("libcurl", NA, "libcurl", "GNU make"))
+    },
+    .package = "utils"
+  )
+  local_mocked_bindings(
+    sysreqs_db_match = function(specs, ...) {
+      lapply(specs, function(x) list(
+        packages = list(if (x == "libcurl") "libcurl4-openssl-dev" else "make"),
+        pre_install = list(NULL),
+        post_install = list(NULL)
+      ))
+    },
+    .package = "pak"
+  )
+  out <- repo_sysreqs("https://example.com", "ubuntu-2404")
+  expect_equal(out$pre_install, "apt-get -y update")
+  expect_equal(out$install_scripts, "apt-get -y install libcurl4-openssl-dev make")
+  expect_null(out$post_install)
+})
+
+test_that("format_sysreqs() puts separate commands on separate lines", {
+  out <- format_sysreqs(
+    list(pre_install = c("apt-get -y update", "curl -sSf https://example.com | sh")),
+    distribution = "ubuntu-2404",
+    input_type = "pkglist",
+    packages = "a"
+  )
+  expect_match(out, "apt-get -y update\ncurl", fixed = TRUE)
+  expect_no_match(out, "update \\", fixed = TRUE)
+})

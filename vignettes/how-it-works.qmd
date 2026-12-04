@@ -101,7 +101,7 @@ stackcallr::call_tree_dir("../R", root = "generate_sysreqs", include_ns = "pak")
 ```
 
 1. `get_packages()` builds the list of package names. In repository mode it calls `utils::available.packages()` on the repository URL. In package list mode it splits the text on whitespace and expands it with `pak::pkg_deps()`, so the dependencies are checked too.
-2. `pak::pkg_sysreqs()` looks up the system requirements for those packages on the chosen distribution. `pak` reads them from the [R system requirements database](https://github.com/rstudio/r-system-requirements), which maps R packages to the library names for each distribution.
+2. `pak::pkg_sysreqs()` looks up the system requirements for those packages on the chosen distribution. In repository mode, `repo_sysreqs()` takes its place: resolving every package in a repository with `pak::pkg_sysreqs()` takes close to an hour for CRAN, so `repo_sysreqs()` matches each package's `SystemRequirements` field with `pak::sysreqs_db_match()` instead, which takes a few seconds. `os_commands()` supplies the `apt-get`, `yum`, or `dnf` command for the distribution. `pak` reads them from the [R system requirements database](https://github.com/rstudio/r-system-requirements), which maps R packages to the library names for each distribution.
 3. `format_sysreqs()` turns the result into the shell script: a header, then the pre-installation commands, installation scripts, and post-installation commands that apply.
 
 Each step that can fail (a repository that doesn't respond, a package `pak` can't find) is wrapped in `tryCatch()`. A failure returns `list(error = ...)` instead of stopping the app, and the output module shows the message.

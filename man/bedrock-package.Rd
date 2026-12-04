@@ -8,6 +8,15 @@
 \description{
 A Shiny app that reports the system requirements (pre-install commands, install scripts, and post-install commands) for the packages in a repository or a list of packages, for a chosen Linux distribution.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://mjfrigaard.github.io/bedrock/}
+  \item \url{https://github.com/mjfrigaard/bedrock}
+  \item Report bugs at \url{https://github.com/mjfrigaard/bedrock/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: Martin Frigaard \email{mjfrigaard@pm.me}
 

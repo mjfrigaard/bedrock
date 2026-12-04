@@ -82,6 +82,83 @@ get_packages <- function(input_type, repository, packagelist) {
   pkgs
 }
 
+#' Install commands for a distribution
+#'
+#' @param distribution A `sysreqs_platform` value (e.g., `"ubuntu-2404"`).
+#'
+#' @return A list with `update` (or `NULL`) and `install` commands.
+#'
+#' @keywords internal
+#' @noRd
+os_commands <- function(distribution) {
+  if (startsWith(distribution, "ubuntu")) {
+    return(list(update = "apt-get -y update", install = "apt-get -y install"))
+  }
+  if (distribution %in% c("redhat-7", "centos-7")) {
+    return(list(update = NULL, install = "yum install -y"))
+  }
+  list(update = NULL, install = "dnf install -y")
+}
+
+#' System requirements for a whole repository
+#'
+#' Matches each package's `SystemRequirements` field against the pak system
+#' requirements database. Much faster than [pak::pkg_sysreqs()] for a full
+#' repository, because it skips dependency resolution (every dependency is
+#' already in the repository).
+#'
+#' @param repository Repository URL.
+#' @param distribution A `sysreqs_platform` value (e.g., `"ubuntu-2404"`).
+#'
+#' @return A list with `pre_install`, `install_scripts`, and `post_install`.
+#'
+#' @keywords internal
+#' @noRd
+repo_sysreqs <- function(repository, distribution) {
+  specs <- utils::available.packages(
+    repos = repository,
+    fields = "SystemRequirements"
+  )[, "SystemRequirements"]
+  specs <- unique(specs[!is.na(specs)])
+  log_debug("Matching {length(specs)} SystemRequirements fields")
+  matches <- pak::sysreqs_db_match(specs, sysreqs_platform = distribution)
+  pull <- function(col) unique(unlist(lapply(matches, `[[`, col)))
+  sys_pkgs <- sort(pull("packages"))
+  cmds <- os_commands(distribution)
+  list(
+    pre_install = unique(c(cmds$update, pull("pre_install"))),
+    install_scripts = if (length(sys_pkgs) > 0) {
+      paste(cmds$install, paste(sys_pkgs, collapse = " "))
+    } else {
+      character(0)
+    },
+    post_install = pull("post_install")
+  )
+}
+
+#' Wrap shell commands
+#'
+#' Wraps each command at 70 characters with a ` \\` line continuation, and
+#' puts each command on its own line, so separate commands are never joined.
+#'
+#' @param x A character vector of shell commands.
+#'
+#' @return A single string.
+#'
+#' @keywords internal
+#' @noRd
+wrap_commands <- function(x) {
+  wrapped <- vapply(
+    x,
+    function(cmd) {
+      paste(strwrap(cmd, width = 70, exdent = 5), collapse = " \\\n")
+    },
+    character(1),
+    USE.NAMES = FALSE
+  )
+  paste(wrapped, collapse = "\n")
+}
+
 #' Format system requirements
 #'
 #' @param sysreqs A list (or `pak::pkg_sysreqs()` result) with `pre_install`,
@@ -135,10 +212,7 @@ format_sysreqs <- function(
       result,
       paste0(
         "# Pre-installation commands\n",
-        paste0(
-          strwrap(unique(sysreqs$pre_install), width = 70, exdent = 5),
-          collapse = " \\\n"
-        )
+        wrap_commands(unique(sysreqs$pre_install))
       )
     )
   }
@@ -148,10 +222,7 @@ format_sysreqs <- function(
       result,
       paste0(
         "# Installation scripts\n",
-        paste0(
-          strwrap(sysreqs$install_scripts, width = 70, exdent = 5),
-          collapse = " \\\n"
-        )
+        wrap_commands(sysreqs$install_scripts)
       )
     )
   }
@@ -161,10 +232,7 @@ format_sysreqs <- function(
       result,
       paste0(
         "# Post-installation commands\n",
-        paste0(
-          strwrap(sysreqs$post_install, width = 70, exdent = 5),
-          collapse = " \\\n"
-        )
+        wrap_commands(sysreqs$post_install)
       )
     )
   }
@@ -214,7 +282,11 @@ generate_sysreqs <- function(
 
   tryCatch(
     {
-      sysreqs <- pak::pkg_sysreqs(pkgs, sysreqs_platform = distribution)
+      sysreqs <- if (identical(input_type, "repo")) {
+        repo_sysreqs(repository, distribution)
+      } else {
+        pak::pkg_sysreqs(pkgs, sysreqs_platform = distribution)
+      }
       result <- format_sysreqs(
         sysreqs,
         distribution = distribution,
