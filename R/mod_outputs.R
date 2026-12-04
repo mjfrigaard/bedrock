@@ -2,16 +2,37 @@
 #'
 #' @param id Module ID.
 #'
-#' @return A [shiny::tagList()].
+#' @return A [bslib::card()].
 #'
 #' @keywords internal
 #' @noRd
 mod_outputs_ui <- function(id) {
   ns <- shiny::NS(id)
-  shiny::tagList(
-    shiny::hr(),
-    shiny::textOutput(ns("statusMessage")),
-    shiny::verbatimTextOutput(ns("sysreqsOutput"))
+  out_id <- ns("sysreqsOutput")
+  bslib::card(
+    class = "bedrock-output",
+    full_screen = TRUE,
+    bslib::card_header(
+      class = "d-flex justify-content-between align-items-center",
+      "Install commands",
+      shiny::tags$button(
+        type = "button",
+        class = "btn btn-sm btn-outline-light",
+        onclick = sprintf(
+          "const b = this;
+           navigator.clipboard.writeText(document.getElementById('%s').innerText)
+             .then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); });",
+          out_id
+        ),
+        "Copy"
+      )
+    ),
+    bslib::card_body(
+      shiny::textOutput(ns("statusMessage"), container = function(...) {
+        shiny::div(class = "bedrock-status", ...)
+      }),
+      shiny::verbatimTextOutput(out_id, placeholder = TRUE)
+    )
   )
 }
 

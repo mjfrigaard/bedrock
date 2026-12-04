@@ -17,7 +17,7 @@ test_that("mod_inputs_server() returns reactive input values", {
 
 test_that("mod_inputs_ui() keeps the original choices and defaults", {
   html <- as.character(mod_inputs_ui("x"))
-  expect_match(html, "Choose distribution:", fixed = TRUE)
+  expect_match(html, "Linux distribution", fixed = TRUE)
   expect_match(html, '<option value="redhat-9" selected>', fixed = TRUE)
-  expect_match(html, "Generate System Requirements", fixed = TRUE)
+  expect_match(html, "Generate install commands", fixed = TRUE)
 })

@@ -4,3 +4,7 @@
 .Ruserdata
 *.Rcheck/
 *.tar.gz
+.quarto
+/vignettes/*.html
+/vignettes/*_files
+docs

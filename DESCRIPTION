@@ -8,15 +8,24 @@ Description: A Shiny app that reports the system requirements (pre-install
     in a repository or a list of packages, for a chosen Linux
     distribution.
 License: MIT + file LICENSE
+URL: https://mjfrigaard.github.io/bedrock/, https://github.com/mjfrigaard/bedrock
+BugReports: https://github.com/mjfrigaard/bedrock/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.1
 Imports: 
     BiocManager,
+    bslib,
     logger,
     pak,
     shiny,
     utils
 Suggests: 
+    knitr,
+    quarto,
+    stackcallr,
     testthat (>= 3.0.0)
+Remotes: 
+    mjfrigaard/stackcallr
+VignetteBuilder: quarto
 Config/testthat/edition: 3

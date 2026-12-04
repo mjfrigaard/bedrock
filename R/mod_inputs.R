@@ -11,25 +11,30 @@ mod_inputs_ui <- function(id) {
   shiny::tagList(
     shiny::selectInput(
       ns("distribution"),
-      "Choose distribution:",
-      choices = c(
-        "Rocky Linux 9" = "rockylinux-9",
-        "Red Hat Enterprise Linux 7" = "redhat-7",
-        "Red Hat Enterprise Linux 8" = "redhat-8",
-        "Red Hat Enterprise Linux 9" = "redhat-9",
-        "CentOS 7" = "centos-7",
-        "Ubuntu 20.04 (Focal)" = "ubuntu-2004",
-        "Ubuntu 22.04 (Jammy)" = "ubuntu-2204",
-        "Ubuntu 24.04 (Noble)" = "ubuntu-2404"
+      "Linux distribution",
+      choices = list(
+        "Red Hat family" = c(
+          "Rocky Linux 9" = "rockylinux-9",
+          "Red Hat Enterprise Linux 7" = "redhat-7",
+          "Red Hat Enterprise Linux 8" = "redhat-8",
+          "Red Hat Enterprise Linux 9" = "redhat-9",
+          "CentOS 7" = "centos-7"
+        ),
+        "Ubuntu" = c(
+          "Ubuntu 20.04 (Focal)" = "ubuntu-2004",
+          "Ubuntu 22.04 (Jammy)" = "ubuntu-2204",
+          "Ubuntu 24.04 (Noble)" = "ubuntu-2404"
+        )
       ),
       selected = "redhat-9"
     ),
 
     shiny::radioButtons(
       ns("input_type"),
-      "Choose input type:",
-      choices = c("Repository URL" = "repo", "Package List" = "pkglist"),
-      selected = "repo"
+      "Get packages from",
+      choices = c("A repository" = "repo", "A list of packages" = "pkglist"),
+      selected = "repo",
+      inline = TRUE
     ),
 
     shiny::conditionalPanel(
@@ -37,9 +42,9 @@ mod_inputs_ui <- function(id) {
       ns = ns,
       shiny::textInput(
         ns("repository"),
-        "Enter full URL of your repository:",
-        value = "https://pkg.current.posit.team/tested-r/latest",
-        placeholder = "e.g. https://pkg.current.posit.team/tested-r/latest",
+        "Repository URL",
+        value = default_repo(),
+        placeholder = "e.g. https://packagemanager.posit.co/cran/latest",
         width = "100%"
       )
     ),
@@ -49,8 +54,8 @@ mod_inputs_ui <- function(id) {
       ns = ns,
       shiny::textAreaInput(
         ns("packagelist"),
-        "Enter package names (one per line):",
-        rows = 5,
+        "Package names, one per line",
+        rows = 6,
         placeholder = "e.g.\nggplot2\nSeurat\nnlmixr2\ntidyr",
         width = "100%"
       )
@@ -58,8 +63,8 @@ mod_inputs_ui <- function(id) {
 
     shiny::actionButton(
       ns("generateBtn"),
-      "Generate System Requirements",
-      class = "btn-primary"
+      "Generate install commands",
+      class = "btn-primary w-100"
     )
   )
 }

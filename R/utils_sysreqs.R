@@ -1,3 +1,30 @@
+#' Default Posit Package Manager repository for this OS
+#'
+#' On Linux, uses the binary repository for the distribution codename in
+#' `/etc/os-release` (e.g., `noble`). On macOS, Windows, or a Linux system
+#' without a codename, uses the CRAN repository.
+#'
+#' @param sysname Operating system name, as from `Sys.info()`.
+#' @param os_release Path to the `os-release` file.
+#'
+#' @return A repository URL.
+#'
+#' @keywords internal
+#' @noRd
+default_repo <- function(sysname = Sys.info()[["sysname"]],
+                         os_release = "/etc/os-release") {
+  base <- "https://packagemanager.posit.co/cran"
+  if (sysname != "Linux" || !file.exists(os_release)) {
+    return(paste0(base, "/latest"))
+  }
+  codename <- grep("^VERSION_CODENAME=", readLines(os_release), value = TRUE)
+  codename <- gsub('^VERSION_CODENAME=|"', "", codename)
+  if (length(codename) == 0 || codename == "") {
+    return(paste0(base, "/latest"))
+  }
+  paste0(base, "/__linux__/", codename, "/latest")
+}
+
 #' Set package repositories
 #'
 #' Sets the CRAN mirror, then replaces `repos` with the Bioconductor-aware
@@ -8,7 +35,7 @@
 #' @keywords internal
 #' @noRd
 set_repos <- function() {
-  old <- options(repos = c(CRAN = "https://p3m.dev/cran/latest"))
+  old <- options(repos = c(CRAN = default_repo()))
   options(repos = BiocManager::repositories())
   invisible(old)
 }

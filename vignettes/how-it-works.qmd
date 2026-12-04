@@ -1,0 +1,149 @@
+---
+title: "How bedrock works"
+vignette: >
+  %\VignetteIndexEntry{How bedrock works}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: '#>'
+---
+
+```{r}
+#| label: setup
+#| include: false
+has_stackcallr <- requireNamespace("stackcallr", quietly = TRUE)
+```
+
+What happens between clicking **Generate install commands** and seeing the script? `bedrock` is a Shiny app built as an R package, so the answer lives in a handful of functions in `R/`. This vignette follows a request through them.
+
+## The function stack
+
+`launch_app()` builds the app from a UI function and a server function. Each of those calls two modules: one for the inputs and one for the output card. The output module hands the work to `generate_sysreqs()`, which has no Shiny code in it.
+
+```{mermaid}
+%%| fig-cap: 'From launch_app() to the install commands'
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': 'monospace', 'darkMode':false}}}%%
+
+flowchart TD
+    user(["<strong>User</strong><br>clicks Generate"])
+    subgraph App["<strong>Shiny</strong>"]
+        launch[["<code>launch_app()</code>"]]
+        inputs("<code>mod_inputs_server()</code>")
+        outputs("<code>mod_outputs_server()</code>")
+    end
+    subgraph Utils["<strong>Utilities</strong>"]
+        gen[["<code>generate_sysreqs()</code>"]]
+        pkgs("<code>get_packages()</code>")
+        pak["<code>pak::pkg_sysreqs()</code>"]
+        fmt("<code>format_sysreqs()</code>")
+    end
+    script[\"Install commands"\]
+
+    user --> launch
+    launch --> inputs
+    inputs -->|"i. reactives"| outputs
+    outputs -->|"ii. inputs"| gen
+    gen --> pkgs
+    pkgs -->|"iii. package names"| pak
+    pak -->|"iv. sysreqs"| fmt
+    fmt --> script
+
+    style App fill:transparent,stroke:#888888,stroke-width:1px,rx:10,ry:10
+    style Utils fill:transparent,stroke:#888888,stroke-width:1px,rx:10,ry:10
+    style user fill:#F6E6D5,color:#312F54,stroke:#312F54
+    style launch fill:#F6E6D5,color:#312F54,stroke:#312F54
+    style gen fill:#F6E6D5,color:#312F54,stroke:#312F54
+    style pak fill:#F6E6D5,color:#312F54,stroke:#312F54
+    style script fill:#F6E6D5,color:#312F54,stroke:#312F54
+    style inputs fill:#4CBB9D,color:#FFFFFF,rx:5,ry:5
+    style outputs fill:#4CBB9D,color:#FFFFFF,rx:5,ry:5
+    style pkgs fill:#4CBB9D,color:#FFFFFF,rx:5,ry:5
+    style fmt fill:#4CBB9D,color:#FFFFFF,rx:5,ry:5
+```
+
+The diagram above is drawn by hand. The tree below is built from the code in `R/` with [`stackcallr`](https://mjfrigaard.github.io/stackcallr/), so it shows every function `launch_app()` reaches, including the helpers:
+
+```{r}
+#| label: call-tree-full
+#| eval: !expr has_stackcallr
+#| comment: ""
+stackcallr::call_tree_dir("../R", root = "launch_app")
+```
+
+`default_repo()` appears twice because both the repository input and `set_repos()` call it.
+
+## The modules
+
+With `modules_only = TRUE`, `stackcallr` drops the helpers and keeps the Shiny functions and modules:
+
+```{r}
+#| label: call-tree-modules
+#| eval: !expr has_stackcallr
+#| comment: ""
+stackcallr::call_tree_dir("../R", root = "launch_app", modules_only = TRUE)
+```
+
+`mod_inputs_server()` returns a list of reactives: the distribution, the input type (repository or package list), the repository URL, the package list, and the button count. It doesn't compute anything; it only passes the user's choices along.
+
+`mod_outputs_server()` receives that list. When the button count changes, it calls `generate_sysreqs()` inside a progress bar and renders the result in the output card. An error result is shown with an `ERROR:` prefix instead of a script.
+
+## Generating the requirements
+
+`generate_sysreqs()` runs in three steps, and each step reports its progress back to the progress bar. The tree below includes the calls into `pak` (`include_ns = "pak"`):
+
+```{r}
+#| label: call-tree-sysreqs
+#| eval: !expr has_stackcallr
+#| comment: ""
+stackcallr::call_tree_dir("../R", root = "generate_sysreqs", include_ns = "pak")
+```
+
+1. `get_packages()` builds the list of package names. In repository mode it calls `utils::available.packages()` on the repository URL. In package list mode it splits the text on whitespace and expands it with `pak::pkg_deps()`, so the dependencies are checked too.
+2. `pak::pkg_sysreqs()` looks up the system requirements for those packages on the chosen distribution. `pak` reads them from the [R system requirements database](https://github.com/rstudio/r-system-requirements), which maps R packages to the library names for each distribution.
+3. `format_sysreqs()` turns the result into the shell script: a header, then the pre-installation commands, installation scripts, and post-installation commands that apply.
+
+Each step that can fail (a repository that doesn't respond, a package `pak` can't find) is wrapped in `tryCatch()`. A failure returns `list(error = ...)` instead of stopping the app, and the output module shows the message.
+
+::: {.callout-note}
+`format_sysreqs()` takes a plain list with `pre_install`, `install_scripts`, and `post_install` elements, so it can be tested without a network connection or a running app.
+:::
+
+## Choosing the default repository
+
+The app sets two repositories when it starts: the CRAN mirror R uses for its own lookups (in `set_repos()`), and the default value in the **Repository URL** box. Both come from `default_repo()`, which checks the operating system:
+
+```{r}
+#| eval: false
+#| code-fold: false
+bedrock:::default_repo("Darwin")
+#> [1] "https://packagemanager.posit.co/cran/latest"
+bedrock:::default_repo("Linux")
+#> [1] "https://packagemanager.posit.co/cran/__linux__/noble/latest"
+```
+
+On Linux, `default_repo()` reads `VERSION_CODENAME` from `/etc/os-release` and builds the Posit Package Manager binary URL for that release. The second result above comes from an Ubuntu 24.04 (Noble) system. When the operating system isn't Linux, or the release has no codename (Red Hat releases leave it out), it falls back to the CRAN repository.
+
+::: {.callout-warning}
+`default_repo()` checks the computer the app runs on. When the app is deployed, that's the server, not the visitor's computer.
+:::
+
+## Logging
+
+`bedrock` logs with the [`logger`](https://daroczig.github.io/logger/) package. The package sets the log threshold to `INFO` when it loads, so the console shows session starts and ends, completed lookups, and errors. To see each step of a lookup, lower the threshold to `DEBUG` before launching the app:
+
+```{r}
+#| eval: false
+#| code-fold: false
+logger::log_threshold(logger::DEBUG, namespace = "bedrock")
+bedrock::launch_app()
+```
+
+## Recap
+
+A click in `bedrock` moves from the input module to the output module, and then into `generate_sysreqs()`, which gets the package names, asks `pak` for their system requirements, and formats the answer as a shell script. Errors come back as messages, not crashes. `default_repo()` picks the starting repository from the operating system of the computer running the app.
+
+* [`pak::pkg_sysreqs()` documentation](https://pak.r-lib.org/reference/pkg_sysreqs.html)
+* [R system requirements database](https://github.com/rstudio/r-system-requirements)
+* [Posit Package Manager](https://packagemanager.posit.co/)

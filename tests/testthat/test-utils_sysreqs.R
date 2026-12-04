@@ -70,3 +70,15 @@ test_that("generate_sysreqs() returns an error list when fetching fails", {
   out <- generate_sysreqs("redhat-9", "repo", "https://example.com", "")
   expect_equal(out, list(error = "Error fetching packages: no network"))
 })
+
+test_that("default_repo() picks the repository for the OS", {
+  base <- "https://packagemanager.posit.co/cran"
+  expect_equal(default_repo("Darwin"), paste0(base, "/latest"))
+  expect_equal(default_repo("Windows"), paste0(base, "/latest"))
+  noble <- tempfile()
+  writeLines(c("ID=ubuntu", "VERSION_CODENAME=noble"), noble)
+  expect_equal(default_repo("Linux", noble), paste0(base, "/__linux__/noble/latest"))
+  rhel <- tempfile()
+  writeLines(c("ID=\"rhel\"", "VERSION_ID=\"9.4\""), rhel)
+  expect_equal(default_repo("Linux", rhel), paste0(base, "/latest"))
+})

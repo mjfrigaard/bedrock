@@ -1,0 +1,141 @@
+---
+title: "Getting started with bedrock"
+vignette: >
+  %\VignetteIndexEntry{Getting started with bedrock}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: '#>'
+---
+
+```{r}
+#| label: setup
+#| include: false
+has_stackcallr <- requireNamespace("stackcallr", quietly = TRUE)
+```
+
+Which Linux libraries does a server need before your R packages will install? An R package that wraps a C library (`curl`, `xml2`, `sf`) compiles against that library, so the library has to be on the server first. Without it, `install.packages()` fails halfway through with a compiler error. `bedrock` answers the question before you build the server: give it a Linux distribution and a set of R packages, and it returns the shell commands that install the system libraries those packages need.
+
+## Installing and launching the app
+
+Install `bedrock` from GitHub with `pak`:
+
+```{r}
+#| eval: false
+#| code-fold: false
+# install.packages("pak")
+pak::pak("mjfrigaard/bedrock")
+```
+
+Then launch the app with `launch_app()`:
+
+```{r}
+#| eval: false
+#| code-fold: false
+bedrock::launch_app()
+```
+
+The app opens with the inputs in a sidebar on the left and an empty card for the install commands on the right. Behind it, `launch_app()` builds the UI and server from two modules, one for each side of the page:
+
+```{r}
+#| label: call-tree
+#| eval: !expr has_stackcallr
+#| comment: ""
+stackcallr::call_tree_dir("../R", root = "launch_app", modules_only = TRUE)
+```
+
+## Choosing a distribution
+
+The commands depend on the operating system, so start with the **Linux distribution** menu. The menu groups the distributions into two families:
+
+* Red Hat family: Rocky Linux 9, Red Hat Enterprise Linux 7, 8, and 9, and CentOS 7. These use `dnf` or `yum`.
+* Ubuntu: 20.04 (Focal), 22.04 (Jammy), and 24.04 (Noble). These use `apt-get`.
+
+Pick the distribution of the server you're building, not the computer you're running the app on.
+
+## Choosing the packages
+
+The **Get packages from** option tells `bedrock` where the package names come from.
+
+### A repository
+
+**A repository** checks every package in a CRAN-like repository. Use it when you're building a server that should be able to install anything from that repository (for example, a shared Posit Workbench server).
+
+The **Repository URL** box starts with a Posit Package Manager address chosen for the operating system the app is running on:
+
+* On Linux, `bedrock` reads the release codename from `/etc/os-release` and uses the binary repository for that release (for example, `https://packagemanager.posit.co/cran/__linux__/noble/latest`).
+* On macOS, Windows, or a Linux release without a codename, it uses `https://packagemanager.posit.co/cran/latest`.
+
+Replace the URL with your own repository if your organization runs one.
+
+::: {.callout-note}
+A full repository holds thousands of packages, so this option takes longer than a package list and returns a long list of libraries.
+:::
+
+### A list of packages
+
+**A list of packages** checks only the packages you name, one per line. `bedrock` adds each package's dependencies before it looks up the system libraries, so you only need to list the packages you install directly.
+
+```{verbatim}
+ggplot2
+curl
+```
+
+## Reading the install commands
+
+Click **Generate install commands**. When `bedrock` finishes, the card on the right shows a shell script in up to four parts:
+
+1. A header naming the distribution and the packages (or repository) that were checked.
+2. Pre-installation commands, such as updating the package index.
+3. Installation scripts, which install the system libraries.
+4. Post-installation commands, when a library needs a step after it's installed.
+
+The output below is for `ggplot2` and `curl` on Ubuntu 24.04:
+
+::: {style="font-style: italic;"}
+
+```{verbatim}
+# ubuntu-2404 system dependencies for packages
+#    cli farver ggplot2 glue gtable isoband labeling lifecycle R6 \
+#    RColorBrewer rlang S7 scales vctrs viridisLite withr curl
+
+# Pre-installation commands
+apt-get -y update
+
+# Installation scripts
+apt-get -y install libcurl4-openssl-dev libssl-dev
+```
+
+:::
+
+The header lists every package `bedrock` checked, including the dependencies it added. Only `curl` needs system libraries here; the rest of the `ggplot2` dependency tree is pure R (or bundles its own C code).
+
+The same request for `curl` and `xml2` on Red Hat Enterprise Linux 9 swaps `apt-get` for `dnf` and uses Red Hat's package names:
+
+::: {style="font-style: italic;"}
+
+```{verbatim}
+# redhat-9 system dependencies for packages
+#    curl cli rlang xml2
+
+# Installation scripts
+dnf install -y libcurl-devel openssl-devel libxml2-devel
+```
+
+:::
+
+## Using the commands
+
+Click **Copy** in the card header to copy the whole script. The script is plain shell, so you can paste it into a terminal on the server (with `sudo`), into a `Dockerfile` `RUN` instruction, or into a provisioning script.
+
+::: {.callout-tip}
+Run the commands before you install the R packages. If you install the R packages first, the ones that compile against a missing library will fail, and you'll have to install them again.
+:::
+
+If the card shows a line that starts with `ERROR:`, `bedrock` couldn't finish the lookup. The two common causes are a repository URL that doesn't respond and a package name that doesn't exist; check both and click **Generate install commands** again.
+
+## Recap
+
+`bedrock` turns a distribution and a set of R packages into the shell commands that install their system libraries. Choose the server's distribution, point the app at a repository or a list of packages, and copy the script into your terminal, `Dockerfile`, or provisioning script before you install the R packages. The [How bedrock works](how-it-works.html) vignette shows what happens between the button click and the script.

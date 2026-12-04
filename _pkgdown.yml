@@ -1,0 +1,53 @@
+url: https://mjfrigaard.github.io/bedrock/
+
+template:
+  bootstrap: 5
+  light-switch: true
+  theme: a11y-light
+  theme-dark: a11y-dark
+  bslib:
+    # No-Risk Planet palette (Imagination, March 1955)
+    # light mode
+    body-bg:    "#FFFFFF"   # white
+    body-color: "#312F54"   # Robot Indigo
+    headings-color: "#7E0705"   # Oxblood
+    primary:    "#E40802"   # Jumpsuit Red: links, buttons
+    secondary:  "#312F54"   # Robot Indigo
+    info:       "#312F54"   # Robot Indigo
+    warning:    "#E6703D"   # Solar Foods Orange
+    danger:     "#7E0705"   # Oxblood
+    navbar-bg:  "#312F54"   # Robot Indigo (both modes)
+    code-color: "#7E0705"   # Oxblood
+    border-color: "#EEDFCF"
+    body-secondary-bg: "#F6E6D5"   # Chrome Cream
+    body-tertiary-bg:  "#FBF3EA"   # Chrome Cream, softened
+    # dark mode
+    body-bg-dark:    "#211F3A"   # Robot Indigo, deepened
+    body-color-dark: "#F6E6D5"   # Chrome Cream
+    body-secondary-bg-dark: "#312F54"
+    body-tertiary-bg-dark:  "#2A2848"
+    border-color-dark: "#45426E"
+    link-color-dark:       "#E6703D"   # Solar Foods Orange
+    link-hover-color-dark: "#F6E6D5"   # Chrome Cream
+    code-color-dark: "#E6703D"   # Solar Foods Orange
+    base_font:
+      google: IBM Plex Sans
+    heading_font:
+      google: IBM Plex Sans Condensed
+    code_font:
+      google: IBM Plex Mono
+
+articles:
+- title: Articles
+  navbar: ~
+  contents:
+  - bedrock
+  - how-it-works
+
+reference:
+- title: Shiny app
+  desc: Launch the app, or use its UI and server functions directly.
+  contents:
+  - launch_app
+  - app_ui
+  - app_server
